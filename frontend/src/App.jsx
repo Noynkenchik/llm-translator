@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { LANGUAGES, MAX_CHARS, translate } from './api'
+import { LANGUAGES, MAX_CHARS, resumeTranslation, translate } from './api'
 
 const nameOf = (code) => LANGUAGES.find((l) => l.code === code)?.name ?? code
 
@@ -43,28 +43,48 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [confirm, setConfirm] = useState(null) // { threadId, message } — граф ждёт ответа человека
+  const [info, setInfo] = useState('')
   const abortRef = useRef(null)
 
   const tooLong = input.length > MAX_CHARS
-  const canTranslate = input.trim().length > 0 && !tooLong && !loading
+  const canTranslate = input.trim().length > 0 && !tooLong && !loading && !confirm
 
-  async function handleTranslate() {
-    if (!canTranslate) return
-    abortRef.current?.abort() // отменяем предыдущий запрос, если он ещё идёт
+  // Общая обёртка для запросов: отмена предыдущего, индикатор загрузки, ошибки
+  async function runRequest(request) {
+    abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
 
     setLoading(true)
     setError('')
+    setInfo('')
     try {
-      const res = await translate({ text: input, source, target, signal: controller.signal })
-      setOutput(res.translation)
-      setDetected(res.detected_source ?? null)
+      const res = await request(controller.signal)
+      if (res.status === 'needs_confirmation') {
+        setConfirm({ threadId: res.thread_id, message: res.message })
+      } else if (res.status === 'cancelled') {
+        setInfo('Перевод отменён')
+      } else {
+        setOutput(res.translation)
+        setDetected(res.detected_source ?? null)
+      }
     } catch (e) {
       if (e.name !== 'AbortError') setError(e.message || 'Не удалось перевести')
     } finally {
       if (abortRef.current === controller) setLoading(false)
     }
+  }
+
+  function handleTranslate() {
+    if (!canTranslate) return
+    runRequest((signal) => translate({ text: input, source, target, signal }))
+  }
+
+  function handleConfirm(approved) {
+    const { threadId } = confirm
+    setConfirm(null)
+    runRequest((signal) => resumeTranslation({ threadId, approved, signal }))
   }
 
   // Поменять языки местами вместе с текстом
@@ -83,6 +103,8 @@ export default function App() {
     setOutput('')
     setDetected(null)
     setError('')
+    setInfo('')
+    setConfirm(null)
     setLoading(false)
   }
 
@@ -187,6 +209,32 @@ export default function App() {
             </section>
           </div>
         </div>
+
+        {confirm && (
+          <div role="alertdialog" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <span>{confirm.message}</span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => handleConfirm(true)}
+                className="rounded-lg bg-amber-500 px-4 py-1.5 font-semibold text-white transition hover:bg-amber-600"
+              >
+                Да, перевести
+              </button>
+              <button
+                onClick={() => handleConfirm(false)}
+                className="rounded-lg px-4 py-1.5 font-medium transition hover:bg-amber-100 dark:hover:bg-amber-900/40"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
+
+        {info && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+            {info}
+          </div>
+        )}
 
         {error && (
           <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">

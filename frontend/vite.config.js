@@ -9,7 +9,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:8000',
+      // именно 127.0.0.1, а не localhost: в Windows localhost может уйти на IPv6 (::1), а uvicorn слушает IPv4
+      '/api': 'http://127.0.0.1:8000',
     },
   },
 })

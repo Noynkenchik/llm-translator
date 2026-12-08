@@ -11,7 +11,7 @@ npm run dev
 
 ## Где что лежит
 - `src/App.jsx` — интерфейс.
-- `src/api.js` — функция `translate()` и контракт с backend. Пока работает заглушка: `VITE_USE_MOCK=true`, перевод вида `[EN] текст`.
-- `vite.config.js` — запросы `/api` уходят на `http://localhost:8000` (будущий FastAPI + LangGraph).
+- `src/api.js` — функции `translate()` / `resumeTranslation()` и контракт с backend. Без `.env` работает заглушка (`VITE_USE_MOCK=true`).
+- `vite.config.js` — запросы `/api` уходят на backend `http://127.0.0.1:8000`.
 
-Чтобы подключить backend, создайте `.env` с `VITE_USE_MOCK=false`.
+Чтобы подключить настоящий backend, создайте `frontend/.env` со строкой `VITE_USE_MOCK=false`.

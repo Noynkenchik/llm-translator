@@ -1,0 +1,6 @@
+# Версии как в ноутбуке занятия 7 курса chernyatiev/llm_apps_course
+langgraph==1.2.25
+langchain-openai==1.8.7
+fastapi
+uvicorn[standard]
+python-dotenv

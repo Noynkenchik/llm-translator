@@ -1,0 +1,21 @@
+# Секреты — никогда не коммитим
+.env
+.env.*
+!.env.example
+
+# Node / frontend
+node_modules/
+dist/
+
+# Python / backend
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# IDE и ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

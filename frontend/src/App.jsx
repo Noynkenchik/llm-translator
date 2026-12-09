@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { LANGUAGES, MAX_CHARS, translate } from './api'
+import { LANGUAGES, MAX_CHARS, resumeTranslation, translate } from './api'
 
 const nameOf = (code) => LANGUAGES.find((l) => l.code === code)?.name ?? code
 
@@ -43,23 +43,33 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [confirm, setConfirm] = useState(null) // { threadId, message } — граф ждёт ответа человека
+  const [info, setInfo] = useState('')
   const abortRef = useRef(null)
 
   const tooLong = input.length > MAX_CHARS
-  const canTranslate = input.trim().length > 0 && !tooLong && !loading
+  const busy = loading || Boolean(confirm) // ждём ответа модели или человека
+  const canTranslate = input.trim().length > 0 && !tooLong && !busy
 
-  async function handleTranslate() {
-    if (!canTranslate) return
-    abortRef.current?.abort() // отменяем предыдущий запрос, если он ещё идёт
+  // Общая обёртка для запросов: отмена предыдущего, индикатор загрузки, ошибки
+  async function runRequest(request) {
+    abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
 
     setLoading(true)
     setError('')
+    setInfo('')
     try {
-      const res = await translate({ text: input, source, target, signal: controller.signal })
-      setOutput(res.translation)
-      setDetected(res.detected_source ?? null)
+      const res = await request(controller.signal)
+      if (res.status === 'needs_confirmation') {
+        setConfirm({ threadId: res.thread_id, message: res.message })
+      } else if (res.status === 'cancelled') {
+        setInfo('Перевод отменён')
+      } else {
+        setOutput(res.translation)
+        setDetected(res.detected_source ?? null)
+      }
     } catch (e) {
       if (e.name !== 'AbortError') setError(e.message || 'Не удалось перевести')
     } finally {
@@ -67,9 +77,22 @@ export default function App() {
     }
   }
 
-  // Поменять языки местами вместе с текстом
+  function handleTranslate() {
+    if (!canTranslate) return
+    runRequest((signal) => translate({ text: input, source, target, signal }))
+  }
+
+  function handleConfirm(approved) {
+    const { threadId } = confirm
+    setConfirm(null)
+    runRequest((signal) => resumeTranslation({ threadId, approved, signal }))
+  }
+
+  // Поменять языки местами вместе с текстом. Пока идёт перевод, кнопка заблокирована.
   function handleSwap() {
-    const from = source === 'auto' ? detected ?? (target === 'ru' ? 'en' : 'ru') : source
+    if (busy) return
+    const known = LANGUAGES.some((l) => l.code === detected) ? detected : null // "other" не подходит
+    const from = source === 'auto' ? known ?? (target === 'ru' ? 'en' : 'ru') : source
     setSource(target)
     setTarget(from === target ? (target === 'ru' ? 'en' : 'ru') : from)
     setInput(output)
@@ -83,6 +106,8 @@ export default function App() {
     setOutput('')
     setDetected(null)
     setError('')
+    setInfo('')
+    setConfirm(null)
     setLoading(false)
   }
 
@@ -113,7 +138,9 @@ export default function App() {
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Переводчик</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Русский · English · Deutsch</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {LANGUAGES.map((l) => l.name).join(' · ')}
+            </p>
           </div>
         </header>
 
@@ -125,23 +152,25 @@ export default function App() {
               <option value="auto">
                 {source === 'auto' && detected ? `Авто: ${nameOf(detected)}` : 'Определить язык'}
               </option>
+              {/* Язык, выбранный справа, слева выбрать нельзя: перевод «с русского на русский» не нужен */}
               {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>{l.name}</option>
+                <option key={l.code} value={l.code} disabled={l.code === target}>{l.name}</option>
               ))}
             </Select>
 
             <button
               onClick={handleSwap}
-              title="Поменять языки"
+              disabled={busy}
+              title={busy ? 'Дождитесь перевода' : 'Поменять языки'}
               aria-label="Поменять языки"
-              className="flex size-11 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-slate-600 shadow-sm transition hover:rotate-180 hover:border-indigo-300 hover:text-indigo-600 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="flex size-11 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-slate-600 shadow-sm transition hover:rotate-180 hover:border-indigo-300 hover:text-indigo-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:rotate-0 disabled:hover:border-slate-200 disabled:hover:text-slate-600 disabled:active:scale-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
               ⇄
             </button>
 
             <Select label="Язык перевода" value={target} onChange={setTarget}>
               {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>{l.name}</option>
+                <option key={l.code} value={l.code} disabled={l.code === source}>{l.name}</option>
               ))}
             </Select>
           </div>
@@ -187,6 +216,32 @@ export default function App() {
             </section>
           </div>
         </div>
+
+        {confirm && (
+          <div role="alertdialog" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <span>{confirm.message}</span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => handleConfirm(true)}
+                className="rounded-lg bg-amber-500 px-4 py-1.5 font-semibold text-white transition hover:bg-amber-600"
+              >
+                Да, перевести
+              </button>
+              <button
+                onClick={() => handleConfirm(false)}
+                className="rounded-lg px-4 py-1.5 font-medium transition hover:bg-amber-100 dark:hover:bg-amber-900/40"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
+
+        {info && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+            {info}
+          </div>
+        )}
 
         {error && (
           <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">

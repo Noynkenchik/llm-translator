@@ -26,8 +26,8 @@ graph = build_graph(lambda text, source, target: llm.translate_with_llm(text, so
 
 class TranslateRequest(BaseModel):
     text: str
-    source: Literal["auto", "ru", "en", "de"] = "auto"
-    target: Literal["ru", "en", "de"]
+    source: Literal["auto", "ru", "en", "de", "es"] = "auto"
+    target: Literal["ru", "en", "de", "es"]
 
 
 class ResumeRequest(BaseModel):

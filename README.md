@@ -1,8 +1,8 @@
-# Переводчик RU · EN · DE на LangGraph
+# Переводчик RU · EN · DE · ES на LangGraph
 
 Курсовой проект по курсу [«Разработка LLM-приложений с LangGraph»](https://github.com/chernyatiev/llm_apps_course).
 
-Веб-переводчик с двумя полями: пользователь вводит текст, выбирает языки (русский, английский, немецкий), а backend переводит его через граф LangGraph. Модель только предлагает перевод. Обычный код проверяет вход и результат, ограничивает число повторов и спрашивает подтверждение человека перед дорогим действием.
+Веб-переводчик с двумя полями: пользователь вводит текст, выбирает языки (русский, английский, немецкий, испанский), а backend переводит его через граф LangGraph. Модель только предлагает перевод. Обычный код проверяет вход и результат, ограничивает число повторов и спрашивает подтверждение человека перед дорогим действием.
 
 ## Архитектура
 
@@ -18,15 +18,15 @@
 ### Контракт API
 
 ```text
-POST /api/translate          { "text": "...", "source": "auto" | "ru" | "en" | "de", "target": "ru" | "en" | "de" }
+POST /api/translate          { "text": "...", "source": "auto" | "ru" | "en" | "de" | "es", "target": "ru" | "en" | "de" | "es" }
 POST /api/translate/resume   { "thread_id": "...", "approved": true | false }
 
 ответы:
-  { "status": "done", "translation": "...", "detected_source": "ru" | "en" | "de" | "other" }
+  { "status": "done", "translation": "...", "detected_source": "ru" | "en" | "de" | "es" | "other" }
   { "status": "needs_confirmation", "thread_id": "...", "message": "..." }   ← длинный текст, граф ждёт человека
   { "status": "cancelled" }
 ошибки:
-  400 { "detail": "..." }  — вход не прошёл проверку (пусто, > 2000 символов, неизвестный язык)
+  400 { "detail": "..." }  — вход не прошёл проверку (пусто, > 2000 символов, неизвестный язык, языки совпадают)
   404 { "detail": "..." }  — нет такого thread_id или он уже завершён
   502 { "detail": "..." }  — модель так и не дала нормальный перевод за 3 попытки
 ```
@@ -37,7 +37,7 @@ Swagger-документация: http://localhost:8000/docs
 
 ```mermaid
 flowchart TD
-    START([START]) --> validate[validate_input<br/>код: пусто, длина, языки]
+    START([START]) --> validate[validate_input<br/>код: пусто, длина, языки, ru→ru]
     validate -- blocked --> END1([END: 400])
     validate -- длиннее 500 символов --> confirm[confirm<br/>interrupt: подтверждение человека]
     validate -- ок --> translate

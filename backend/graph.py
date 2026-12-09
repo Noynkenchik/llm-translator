@@ -16,7 +16,7 @@ from typing import Callable, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-LANGS = ("ru", "en", "de")
+LANGS = ("ru", "en", "de", "es")
 MAX_CHARS = 2000       # больше — блокируем
 CONFIRM_CHARS = 500    # больше — спрашиваем подтверждение (длинный текст = дороже)
 MAX_ATTEMPTS = 3       # 1 попытка + не больше 2 повторов
@@ -28,8 +28,8 @@ TranslateFn = Callable[[str, str, str], dict]
 
 class TranslationState(TypedDict, total=False):
     text: str
-    source: str            # "auto" | "ru" | "en" | "de"
-    target: str            # "ru" | "en" | "de"
+    source: str            # "auto" | "ru" | "en" | "de" | "es"
+    target: str            # "ru" | "en" | "de" | "es"
     detected_source: str
     translation: str
     attempts: int
@@ -50,6 +50,8 @@ def validate_input(state: TranslationState) -> dict:
         return {"status": "blocked", "error": "Неизвестный исходный язык"}
     if state.get("target") not in LANGS:
         return {"status": "blocked", "error": "Неизвестный язык перевода"}
+    if state["source"] == state["target"]:
+        return {"status": "blocked", "error": "Язык оригинала и язык перевода совпадают"}
     return {"status": "ok", "attempts": 0, "error": ""}
 
 
@@ -98,7 +100,7 @@ def find_problem(state: TranslationState) -> str:
         cyrillic = sum(1 for ch in letters if "а" <= ch.lower() <= "я" or ch.lower() == "ё") / len(letters)
         if state["target"] == "ru" and cyrillic < 0.5:
             return "Перевод не на русском"
-        if state["target"] in ("en", "de") and cyrillic > 0.3:
+        if state["target"] != "ru" and cyrillic > 0.3:
             return "Перевод не на нужном языке"
     return ""
 

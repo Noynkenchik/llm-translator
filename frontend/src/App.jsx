@@ -48,7 +48,8 @@ export default function App() {
   const abortRef = useRef(null)
 
   const tooLong = input.length > MAX_CHARS
-  const canTranslate = input.trim().length > 0 && !tooLong && !loading && !confirm
+  const busy = loading || Boolean(confirm) // ждём ответа модели или человека
+  const canTranslate = input.trim().length > 0 && !tooLong && !busy
 
   // Общая обёртка для запросов: отмена предыдущего, индикатор загрузки, ошибки
   async function runRequest(request) {
@@ -87,9 +88,11 @@ export default function App() {
     runRequest((signal) => resumeTranslation({ threadId, approved, signal }))
   }
 
-  // Поменять языки местами вместе с текстом
+  // Поменять языки местами вместе с текстом. Пока идёт перевод, кнопка заблокирована.
   function handleSwap() {
-    const from = source === 'auto' ? detected ?? (target === 'ru' ? 'en' : 'ru') : source
+    if (busy) return
+    const known = LANGUAGES.some((l) => l.code === detected) ? detected : null // "other" не подходит
+    const from = source === 'auto' ? known ?? (target === 'ru' ? 'en' : 'ru') : source
     setSource(target)
     setTarget(from === target ? (target === 'ru' ? 'en' : 'ru') : from)
     setInput(output)
@@ -135,7 +138,9 @@ export default function App() {
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Переводчик</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Русский · English · Deutsch</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {LANGUAGES.map((l) => l.name).join(' · ')}
+            </p>
           </div>
         </header>
 
@@ -147,23 +152,25 @@ export default function App() {
               <option value="auto">
                 {source === 'auto' && detected ? `Авто: ${nameOf(detected)}` : 'Определить язык'}
               </option>
+              {/* Язык, выбранный справа, слева выбрать нельзя: перевод «с русского на русский» не нужен */}
               {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>{l.name}</option>
+                <option key={l.code} value={l.code} disabled={l.code === target}>{l.name}</option>
               ))}
             </Select>
 
             <button
               onClick={handleSwap}
-              title="Поменять языки"
+              disabled={busy}
+              title={busy ? 'Дождитесь перевода' : 'Поменять языки'}
               aria-label="Поменять языки"
-              className="flex size-11 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-slate-600 shadow-sm transition hover:rotate-180 hover:border-indigo-300 hover:text-indigo-600 active:scale-95 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="flex size-11 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-slate-600 shadow-sm transition hover:rotate-180 hover:border-indigo-300 hover:text-indigo-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:rotate-0 disabled:hover:border-slate-200 disabled:hover:text-slate-600 disabled:active:scale-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
               ⇄
             </button>
 
             <Select label="Язык перевода" value={target} onChange={setTarget}>
               {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>{l.name}</option>
+                <option key={l.code} value={l.code} disabled={l.code === source}>{l.name}</option>
               ))}
             </Select>
           </div>

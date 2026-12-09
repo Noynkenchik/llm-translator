@@ -1,6 +1,6 @@
 """Подключение к LLM и один вызов перевода.
 
-Провайдер — любой OpenAI-совместимый (как в курсе): адрес, ключ и модель берутся из backend/.env.
+Провайдер — любой OpenAI-совместимый (как в курсе): Groq, Gemini, OpenRouter: адрес, ключ и модель берутся из backend/.env.
 Здесь только «вероятностная» часть: собрать промпт, спросить модель, разобрать её JSON.
 Все проверки результата делает граф (graph.py), а не этот файл.
 """
@@ -35,9 +35,9 @@ def get_llm() -> ChatOpenAI:
         if not api_key:
             raise RuntimeError("Не задан LLM_API_KEY в backend/.env")
         _llm = ChatOpenAI(
-            base_url=os.getenv("LLM_API_URL", "https://openrouter.ai/api/v1"),
+            base_url=os.getenv("LLM_API_URL", "https://api.groq.com/openai/v1"),
             api_key=api_key,
-            model=os.getenv("LLM_MODEL", "google/gemma-4-31b-it:free"),
+            model=os.getenv("LLM_MODEL", "openai/gpt-oss-120b"),
             temperature=0,  # для перевода нужна точность, а не фантазия
             timeout=60,
             max_retries=2,  # повтор при сетевых сбоях и 429

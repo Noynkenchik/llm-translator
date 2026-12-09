@@ -60,7 +60,7 @@ def run_graph(graph_input, thread_id: str) -> dict:
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "model": os.getenv("LLM_MODEL", "openai/gpt-oss-120b")}
+    return {"ok": True, "model": os.getenv("LLM_MODEL", "gemini-flash-lite-latest")}
 
 
 @app.post("/api/translate")

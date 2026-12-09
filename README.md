@@ -12,7 +12,7 @@
 
 - **frontend/** — React + Vite + Tailwind CSS: два поля, выбор языков, окно подтверждения.
 - **backend/** — FastAPI + LangGraph: граф перевода (`graph.py`), вызов модели (`llm.py`), HTTP API (`app.py`).
-- Модель — через любой OpenAI-совместимый API (`ChatOpenAI` с `base_url`, как в курсе). По умолчанию бесплатный Groq с `openai/gpt-oss-120b`; Gemini и OpenRouter — заменой трёх строк в `backend/.env`.
+- Модель — через любой OpenAI-совместимый API (`ChatOpenAI` с `base_url`, как в курсе). По умолчанию бесплатный Google Gemini (`gemini-flash-lite-latest`); Groq и OpenRouter — заменой трёх строк в `backend/.env`.
 - Ключ API хранится только в `backend/.env`. Frontend его никогда не видит.
 
 ### Контракт API
@@ -85,7 +85,7 @@ cd backend
 python -m venv .venv
 .venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env          # впишите LLM_API_KEY (ключ Groq: https://console.groq.com/keys)
+copy .env.example .env          # впишите LLM_API_KEY (ключ Gemini: https://aistudio.google.com/apikey)
 python -m pytest -v             # тесты без модели
 uvicorn app:app --reload --port 8000
 ```

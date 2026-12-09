@@ -3,7 +3,8 @@
 //  - настоящий backend (FastAPI + LangGraph): VITE_USE_MOCK=false в frontend/.env
 //
 // Контракт с backend:
-//   POST /api/translate         { text, source: "auto"|"ru"|"en"|"de", target: "ru"|"en"|"de" }
+//   POST /api/translate         { text, source: "auto"|"ru"|"en"|"de"|"es", target: "ru"|"en"|"de"|"es" }
+//                               source и target не могут совпадать (иначе 400)
 //   POST /api/translate/resume  { thread_id, approved: true|false }
 //   ответы:
 //     { status: "done", translation, detected_source }
@@ -15,6 +16,7 @@ export const LANGUAGES = [
   { code: 'ru', name: 'Русский' },
   { code: 'en', name: 'English' },
   { code: 'de', name: 'Deutsch' },
+  { code: 'es', name: 'Español' },
 ]
 
 export const MAX_CHARS = 2000
@@ -59,6 +61,7 @@ async function post(url, body, signal) {
 export function guessLanguage(text) {
   if (/[а-яё]/i.test(text)) return 'ru'
   if (/[äöüß]/i.test(text)) return 'de'
+  if (/[ñ¿¡áéíóú]/i.test(text)) return 'es'
   return 'en'
 }
 

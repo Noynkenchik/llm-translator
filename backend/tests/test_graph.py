@@ -54,17 +54,34 @@ def test_success():
     assert fake.calls == 1
 
 
-@pytest.mark.parametrize("text, target, error", [
-    ("   ", "en", "Пустой текст"),
-    ("a" * (MAX_CHARS + 1), "en", "длиннее"),
-    ("Привет", "fr", "Неизвестный язык"),
+@pytest.mark.parametrize("text, source, target, error", [
+    ("   ", "auto", "en", "Пустой текст"),
+    ("a" * (MAX_CHARS + 1), "auto", "en", "длиннее"),
+    ("Привет", "auto", "fr", "Неизвестный язык"),
+    ("Привет", "ru", "ru", "совпадают"),
+    ("Hola", "es", "es", "совпадают"),
 ])
-def test_blocked_never_calls_llm(text, target, error):
+def test_blocked_never_calls_llm(text, source, target, error):
     fake = FakeLLM(GOOD_EN)
-    _, _, result = run(fake, text=text, target=target)
+    _, _, result = run(fake, text=text, source=source, target=target)
     assert result["status"] == "blocked"
     assert error in result["error"]
     assert fake.calls == 0  # до модели не дошло — денег не потратили
+
+
+def test_spanish_target():
+    fake = FakeLLM({"detected_source": "ru", "translation": "Hola, ¿cómo estás?"})
+    _, _, result = run(fake, target="es")
+    assert result["status"] == "done"
+    assert result["translation"] == "Hola, ¿cómo estás?"
+
+
+def test_spanish_target_rejects_russian_answer():
+    fake = FakeLLM({"detected_source": "ru", "translation": "Привет, как дела?"},
+                   {"detected_source": "ru", "translation": "Hola, ¿cómo estás?"})
+    _, _, result = run(fake, target="es")
+    assert result["status"] == "done"
+    assert fake.calls == 2  # первый ответ не на испанском — повтор
 
 
 def test_long_text_asks_confirmation_then_rejected():
@@ -141,6 +158,17 @@ def test_api_translate(client):
 def test_api_blocked(client):
     res = client.post("/api/translate", json={"text": "  ", "target": "en"})
     assert res.status_code == 400
+
+
+def test_api_same_language_rejected(client):
+    res = client.post("/api/translate", json={"text": "Привет", "source": "ru", "target": "ru"})
+    assert res.status_code == 400
+    assert "совпадают" in res.json()["detail"]
+
+
+def test_api_spanish(client):
+    res = client.post("/api/translate", json={"text": "Привет, как дела?", "source": "ru", "target": "es"})
+    assert res.status_code == 200
 
 
 def test_api_confirmation_flow(client):
